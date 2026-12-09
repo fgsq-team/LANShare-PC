@@ -17,6 +17,7 @@
 #include <QScrollBar>
 #include <QStyledItemDelegate>
 #include <QWheelEvent>
+#include <QShowEvent>
 
 namespace Ui {
     class LANShareWindow;
@@ -254,6 +255,8 @@ private:
     void closeEvent(QCloseEvent *event) override;
 
 protected:
+    void showEvent(QShowEvent *event) override;
+
     void resizeEvent(QResizeEvent *event);
 
     void keyPressEvent(QKeyEvent *event);
@@ -267,6 +270,7 @@ private:
     int pageSize = 10;
     int pageCount = 0;
     bool loadingData = false;
+    int unreadMessages = 0;
     /// 向上分页已穷尽（最近一次查询返回空）：避免滚到顶部后每次微抖动都重跑 COUNT + 分页查询
     bool noMoreData = false;
     /// 已排入下一轮事件循环的建页请求（防重复投递）

@@ -12,6 +12,9 @@
 #include <QUuid>
 #include <QScrollBar>
 #include <QHash>
+#include <QShowEvent>
+#include <QEventLoop>
+#include <QCoreApplication>
 
 #include <qmimedata.h>
 #include <QClipboard>
@@ -101,29 +104,30 @@ LANShareWindow::LANShareWindow(QWidget *parent) : QMainWindow(parent),
     // 不再由单张位图缩放，小图标（标题栏 16、托盘 16/24）不会发虚
     setWindowIcon(QIcon(":/img/LANShare.ico"));
     setMinimumSize({600, 600});
-    qRegisterMetaType<LFile *>("LFile");
+    qRegisterMetaType<LFile *>("LFile*");
     qRegisterMetaType<mlong>("mlong");
     qRegisterMetaType<Device>("Device");
     qRegisterMetaType<std::map<std::string, Device> >("std::map<std::string,Device>");
     qRegisterMetaType<std::string>("string");
-    qRegisterMetaType<AcceptFiles *>("AcceptFiles");
-    // 收到消息
+    qRegisterMetaType<AcceptFiles *>("AcceptFiles*");
+    // 网络线程 -> GUI 线程：显式使用 queued connection，保证窗口隐藏到托盘时消息也能进入 UI 队列
     connect(this, SIGNAL(sigNewMessage(Device, QString, bool)),
-            this, SLOT(newMessage(Device, QString, bool)));
+            this, SLOT(newMessage(Device, QString, bool)), Qt::QueuedConnection);
     connect(this, SIGNAL(sigNewWebClient(QString, QString)),
-            this, SLOT(newWebClient(QString, QString)));
+            this, SLOT(newWebClient(QString, QString)), Qt::QueuedConnection);
     connect(this, SIGNAL(sigUpdateProgress()),
-            this, SLOT(updateProgress()));
+            this, SLOT(updateProgress()), Qt::QueuedConnection);
     connect(this, SIGNAL(sigReceiveFile(LFile * , QString, QString, QString, mlong, bool, bool, bool)),
-            this, SLOT(receiveFile(LFile * , QString, QString, QString, mlong, bool, bool, bool)));
+            this, SLOT(receiveFile(LFile * , QString, QString, QString, mlong, bool, bool, bool)),
+            Qt::QueuedConnection);
     connect(this, SIGNAL(sigReceiveFileProgress(QString, int)),
-            this, SLOT(receiveFileProgress(QString, int)));
+            this, SLOT(receiveFileProgress(QString, int)), Qt::QueuedConnection);
     connect(this, SIGNAL(sigReceiveFileSuccess(QString, bool, QString)),
-            this, SLOT(receiveFileSuccess(QString, bool, QString)));
+            this, SLOT(receiveFileSuccess(QString, bool, QString)), Qt::QueuedConnection);
     connect(this, SIGNAL(sigCopyText(QString)),
-            this, SLOT(copyText(QString)));
+            this, SLOT(copyText(QString)), Qt::QueuedConnection);
     connect(this, SIGNAL(sigRequestRecvFiles(AcceptFiles * )),
-            this, SLOT(requestRecvFiles(AcceptFiles * )));
+            this, SLOT(requestRecvFiles(AcceptFiles * )), Qt::QueuedConnection);
     loadData();
     ui->chatListWidget->scrollToBottom();
     mUtils::setFileAssociation(Config::instance().contextMenu);
@@ -136,6 +140,18 @@ LANShareWindow::LANShareWindow(QWidget *parent) : QMainWindow(parent),
 LANShareWindow::~LANShareWindow() {
     delete smoothScrollHandler;
     delete ui;
+}
+
+void LANShareWindow::showEvent(QShowEvent *event) {
+    QMainWindow::showEvent(event);
+    // 窗口隐藏期间加入的消息在首次显示时可能未参与布局，延后一拍再滚动到底部
+    unreadMessages = 0;
+    if (trayIcon != nullptr) {
+        trayIcon->setToolTip(tr("LANShare"));
+    }
+    QTimer::singleShot(0, this, [this]() {
+        ui->chatListWidget->scrollToBottom();
+    });
 }
 
 void LANShareWindow::on_chatListWidget_customContextMenuRequested(const QPoint &pos) {
@@ -482,6 +498,15 @@ void LANShareWindow::newMessage(Device device, QString message, bool isLeft) {
     handleMessage(messageW, item);
     MessageDB::instance().addMessage(messageW->message());
     ui->chatListWidget->scrollToBottom();
+    // 窗口隐藏到托盘时，用托盘气泡和未读提示告知用户，不依赖窗口可见性
+    if (!isVisible() && trayIcon != nullptr) {
+        ++unreadMessages;
+        trayIcon->setToolTip(tr("LANShare · %1 条未读消息").arg(unreadMessages));
+        QString preview = message.simplified();
+        preview.truncate(80);
+        trayIcon->showMessage(tr("收到新消息"), device.getDevName() + ": " + preview,
+                              QSystemTrayIcon::Information, 4000);
+    }
 }
 
 void LANShareWindow::newWebClient(QString token, QString ip) {
@@ -1058,6 +1083,9 @@ void LANShareWindow::setWindowToTopLayer() {
     this->raise();
     this->show();
     this->activateWindow();
+    // 从托盘恢复时，先处理排队中的跨线程消息，再把列表滚到最新位置
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+    ui->chatListWidget->scrollToBottom();
 }
 
 LANShareWindow *LANShareWindow::getInstance() {
@@ -1112,8 +1140,8 @@ void LANShareWindow::requestRecvFiles(AcceptFiles *acceptFiles) {
 
 void LANShareWindow::closeTrayIcon() {
     if (trayIcon != nullptr) {
+        trayIcon->hide();
         trayIcon->deleteLater();
-        delete trayIcon;
         trayIcon = nullptr;
     }
 }
@@ -1130,6 +1158,7 @@ void LANShareWindow::createTrayIcon() {
     // 创建系统托盘图标
     trayIcon = new QSystemTrayIcon(this);
     trayIcon->setIcon(QIcon(":/img/LANShare.ico"));
+    trayIcon->setToolTip(tr("LANShare"));
     qDebug() << "Tray icon created";
     // 创建托盘菜单
     auto *trayMenu = new QMenu();
