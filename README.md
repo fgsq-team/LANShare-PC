@@ -1,113 +1,66 @@
-# LANShare-PC
+# LANShare-PC（C++ 旧版，已归档）
 
-LANShare 是一款跨平台的局域网文件传输与即时通讯工具，支持在 Windows、macOS 和 Linux 之间快速共享文件、文件夹和文本消息，无需连接互联网。
+> ⚠️ **本项目已归档，不再维护。** LANShare 的 PC 端已迁移到 Rust 版本，请使用：
+> **[fgsq-team/LANShare-PC-Rust](https://github.com/fgsq-team/LANShare-PC-Rust)**
+>
+> 功能演进、问题修复与发布都在 Rust 仓库进行，本仓库仅作历史存档保留。
 
-## 功能特性
+LANShare 是一款局域网文件传输与即时通讯工具，在同一局域网内的 Windows、macOS、Linux、Android、iOS 与浏览器之间互传文件、互发消息，全程不经过互联网、不依赖任何服务器。**新用户请直接下载 Rust 版本使用，无需从本仓库构建。**
 
-- **文件/文件夹传输** — 支持发送文件与文件夹，带实时进度显示，可拖拽发送
-- **文本消息** — 局域网内设备间即时发送文本消息，支持剪切板共享
-- **设备自动发现** — 基于 UDP 广播自动发现同一局域网内的在线设备
-- **Web 端支持** — 内置 HTTP 服务器与 WebSocket，支持通过浏览器访问和收发文件
-- **AES 加密** — 通讯数据支持 AES-256 加密传输，保障数据安全
-- **媒体控制** — 支持远程控制媒体播放（暂停、上一曲、下一曲、静音等）
-- **主题切换** — 支持亮色/暗色主题，可跟随系统
-- **系统托盘** — 支持最小化到系统托盘，后台运行
-- **消息持久化** — 聊天记录可保存到本地数据库
-- **多设备类型** — 支持识别 Windows、macOS、Linux、Android、iOS、Web 等设备类型
-- **开机自启** — 支持开机自动启动
+## 请改用 Rust 版本
 
-## 技术栈
+- **项目仓库** — [fgsq-team/LANShare-PC-Rust](https://github.com/fgsq-team/LANShare-PC-Rust)
+- **下载** — [GitHub Releases](https://github.com/fgsq-team/LANShare-PC-Rust/releases) · 官方网站 [lanshares.com](http://lanshares.com) · QQ 群 `538809905` 群文件
+- **安装** — 解压后双击 `LANShare-RS.exe` 即可。单个可执行文件，**不需要 Qt 运行时，也不需要其它系统依赖**
+- **与旧版互通** — 新版本同时支持协议 V1~V5，可与本仓库的 C++ 客户端、Android 客户端互相发现并传输，不必所有设备一起升级
 
-| 组件 | 技术 |
-|------|------|
-| 语言 | C++17 |
-| GUI 框架 | Qt 6 (Widgets, Network, Sql) |
-| 构建系统 | CMake ≥ 3.22.1 |
-| HTTP 服务器 | 自研 HTTP/WebSocket 服务器 |
-| 压缩 | miniz / zip |
-| 加密 | AES-256 (QAES encryption) |
-| 数据库 | Qt SQL (SQLite) |
+### 相比 C++ 版的改进
 
-## 项目结构
+| 方面 | Rust 版 |
+|------|---------|
+| 分发 | 一个 exe 跑遍，零系统依赖；C++ 版需随包分发 Qt 运行时 DLL |
+| 剪贴板发送 | `Ctrl+V` 直接发送剪贴板里的文件或截图，图片在设备选择对话框里可预览缩略图 |
+| 发送状态 | 完成状态落库，重启后不会把已发出的文件显示成「发送失败」 |
+| 传输 | V5 断点续传；目录按清单逐项推进，可中途取消，失败可一键重发 |
+| 界面 | 自绘 UI，亮 / 暗主题，逻辑与界面分层，不绑定 Qt |
+
+## 旧版（本仓库）
+
+代码保留，可自行构建运行，但不再接受功能更新与缺陷修复。
+
+**依赖**：Qt 6（Core / Gui / Widgets / Network / Sql）+ CMake ≥ 3.22.1 + C++17 编译器
+
+```bash
+# Windows（MinGW）
+mkdir build && cd build
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+mingw32-make -j
+
+# macOS / Linux
+mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j
+```
+
+若 CMake 找不到 Qt，修改 `CMakeLists.txt` 中对应平台的 `CMAKE_PREFIX_PATH`。
+
+**默认端口**：UDP `4573`（设备发现）、TCP `5856`（文件传输）
+
+**目录结构**
 
 ```
 LANShare-PC/
 ├── src/              # 主程序源码（UI、业务逻辑、设备管理）
-├── tools/            # 网络工具库（TCP/UDP 客户端与服务端、编解码等）
+├── tools/            # 网络工具库（TCP/UDP、编解码等）
 ├── httpserver/       # 内置 HTTP/WebSocket 服务器
 ├── web/              # Web 端前端页面（HTML/CSS/JS）
 ├── zip/              # 压缩/解压库（miniz）
-├── icons/            # 应用图标资源
-├── img/              # UI 图片资源
-├── style/            # QSS 主题样式文件
+├── icons/ img/ style/  # 图标、图片与 QSS 主题
 ├── ffmpeg/           # FFmpeg 头文件与库（可选，媒体处理）
-├── build-tools/      # 构建辅助工具（资源打包等）
-└── translations/     # 翻译文件
+└── build-tools/      # 构建辅助工具（资源打包等）
 ```
 
-## 构建指南
-
-### 环境要求
-
-- **CMake** ≥ 3.22.1
-- **Qt 6**（需包含 Core、Gui、Widgets、Network、Sql 模块）
-- **C++17** 兼容编译器（GCC / Clang / MinGW）
-
-### Windows（MinGW）
-
-```bash
-mkdir build && cd build
-cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-mingw32-make -j$(nproc)
-```
-
-> Windows 构建会自动将 Qt 运行时 DLL 复制到输出目录。
-
-### macOS
-
-```bash
-mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release
-make -j$(sysctl -n hw.ncpu)
-```
-
-> Release 模式下会自动生成 `.app` 包并使用 `macdeployqt` 打包为 `.dmg`。
-
-### Linux
-
-```bash
-mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release
-make -j$(nproc)
-```
-
-### Qt 路径配置
-
-如果 CMake 找不到 Qt，请修改 `CMakeLists.txt` 中对应平台的 `CMAKE_PREFIX_PATH`：
-
-```cmake
-# Windows
-set(CMAKE_PREFIX_PATH C:/Qt/6.8.0/mingw_64)
-# macOS
-set(CMAKE_PREFIX_PATH /path/to/Qt/clang_64)
-# Linux
-set(CMAKE_PREFIX_PATH /path/to/Qt/gcc_64)
-```
-
-## 使用说明
-
-1. 确保所有设备处于同一局域网内
-2. 启动 LANShare 后，程序会自动通过 UDP 广播发现其他设备
-3. 在设备列表中选择目标设备，即可发送文件、文件夹或文本消息
-4. 接收文件时可选择保存路径（默认为 `~/LANShare/`）
-5. 可通过 Web 服务在浏览器中访问设备列表并传输文件
-
-### 默认端口
-
-| 协议 | 端口 |
-|------|------|
-| UDP（设备发现） | 4573 |
-| TCP（文件传输） | 5856 |
+使用中遇到问题请到 [Rust 仓库的 Issues](https://github.com/fgsq-team/LANShare-PC-Rust/issues) 反馈，本仓库不再处理。
 
 ## 许可证
 
@@ -115,5 +68,7 @@ set(CMAKE_PREFIX_PATH /path/to/Qt/gcc_64)
 
 ## 相关链接
 
-- 官方网站：[lanshares.com](http://lanshares.com)
-- 项目仓库：[GitHub - fgsq-team/LANShare-PC](https://github.com/fgsq-team/LANShare-PC)
+- **PC 端（推荐）** — [fgsq-team/LANShare-PC-Rust](https://github.com/fgsq-team/LANShare-PC-Rust)
+- **移动端（Android）** — [fgsq-team/LANShare](https://github.com/fgsq-team/LANShare)
+- **官方网站** — [lanshares.com](http://lanshares.com)
+- **QQ 群** — 538809905
